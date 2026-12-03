@@ -486,6 +486,7 @@ var HELP={
     '<li>Volte aqui, toque em <b>Escolher arquivo CSV</b> e pegue o arquivo que você salvou.</li></ol>'+
     '<p class="help"><b>Não achou CSV no app?</b> Muitos bancos só oferecem no site. Entre pelo Safari, abra o extrato e procure por exportar.</p>'+
     '<p class="help"><b>Só tem Excel (.xlsx)?</b> Abra o arquivo no app Numbers, toque em ⋯, depois em <b>Exportar</b> e escolha <b>CSV</b>.</p>'+
+    '<p class="help"><b>Mercado Pago:</b> abra <b>Relatórios</b>, entre em <b>Extratos</b>, toque nos três pontos e em <b>Gerar extrato da conta</b>. Toque em <b>Gerar novo extrato</b>, escolha o período e o formato <b>.csv</b>.</p>'+
     '<p class="help"><b>PDF e OFX não funcionam aqui.</b> Precisa ser CSV.</p>',
   backup:'<ol class="steps">'+
     '<li>Toque na engrenagem <b>⚙</b> no topo (ou em <b>Exportar cópia</b>, em Lançamentos).</li>'+
@@ -1051,7 +1052,7 @@ var RULES=[
   {id:'assinaturas',k:['netflix','spotify','disney','hbo',' max ','prime video','primevideo','amazon prime','globoplay','youtube','deezer','paramount','crunchyroll','apple com','icloud','google one','chatgpt','openai','telecine','assinatura']},
   {id:'contas',k:['copel','sanepar','enel','cemig',' light ','sabesp','cedae','compagas','comgas','energia',' luz ',' agua ',' gas ','internet',' vivo ',' claro ',' tim ',' oi ','telefon','iptu']},
   {id:'moradia',k:['aluguel','condominio','imobiliaria','quintoandar','quinto andar']},
-  {id:'saude',k:['farmacia','drogaria','droga','raia','drogasil','pague menos','panvel','nissei','unimed','hospital','clinica','laborat','odonto','dentist','medic','psicolog','amil','hapvida','sulamerica','academia','smart fit','smartfit']},
+  {id:'saude',k:['farmacia','drogaria','droga','raia','drogasil','pague menos','panvel','nissei','unimed','hospital','clinica','laborat',' lab ','biolab','odonto','dentist','medic','psicolog','amil','hapvida','sulamerica','academia','smart fit','smartfit']},
   {id:'compras',k:['amazon','mercado livre','mercadolivre','shopee','shein','aliexpress','magazine luiza','magalu','americanas','renner','riachuelo',' c a ','zara','centauro','netshoes','casas bahia','leroy','havan','kabum','dafiti','pernambucanas','loja']},
   {id:'mercado',k:['supermerc','mercado','mercadinho','atacad','assai','carrefour','pao de acucar','condor','muffato','angeloni','festval','walmart',' big ','hortifruti','sacolao','acougue','feira','makro','zaffari','guanabara','prezunic']},
   {id:'comer',k:['ifood','restaurante','lanchonete','lanche','burger','mcdonald','mc donald','pizza','sushi','padaria','panificadora','cafeteria',' cafe ','starbucks','subway','outback','churrasc','rappi',' bar ','delivery','pastel','sorvete','acai','doceria','confeitaria','choperia','food']},
@@ -1065,7 +1066,18 @@ var RULES=[
 ];
 var IMP=null;
 function words(s){return norm(String(s||'')).replace(/[^a-z0-9]+/g,' ').trim()}
-function learnKey(s){return words(s).replace(/\d+/g,' ').replace(/\s+/g,' ').trim().split(' ').slice(0,3).join(' ')}
+/* Começos genéricos que não dizem qual é a loja (ex.: "Pagamento com QR Pix ..."). */
+var PAY_PREFIX=/^(pagamento com (codigo )?qr( code)? pix|pagamento (via )?pix( qr( code)?)?|compra (aprovada )?(no |com )?(cartao )?(de )?(debito|credito))\s+/;
+var WHO_PREFIX=/^(pix (enviado|recebido)( para| de)?|transferencia( pix)? (enviada|recebida)( para| de)?|ted (enviada|recebida)|doc (enviado|recebido))\s+/;
+/* Tira o começo genérico e o "LTDA"/"S A" do fim, mantendo o resto como veio do banco. */
+function cleanDesc(s){
+  s=String(s||'').replace(/\s+/g,' ').trim();
+  var m=PAY_PREFIX.exec(norm(s));
+  if(m&&norm(s).length===s.length&&m[0].length<s.length)s=s.slice(m[0].length);
+  for(var i=0;i<2;i++)s=s.replace(/\s+(ltda|s\/a|s\.a\.?|s a|me|eireli|epp)\.?$/i,'');
+  return s.trim().slice(0,60);
+}
+function learnKey(s){var w=words(s).replace(PAY_PREFIX,'').replace(WHO_PREFIX,'');return w.replace(/\d+/g,' ').replace(/\s+/g,' ').trim().split(' ').slice(0,3).join(' ')}
 /* O que ela já lançou ensina: mesma descrição, mesma categoria. */
 function learned(){
   var m=Object.create(null);
@@ -1156,33 +1168,38 @@ function readImportFile(file){
 function startImport(text){
   if(!text||/^%PDF/.test(text)||/<OFX>|OFXHEADER/i.test(text)){setErr('errImport','Esse arquivo não é CSV. No app do banco, escolha exportar o extrato em CSV.');return}
   var table=parseCSV(text,guessDelim(text)), h=-1, i, j;
-  for(i=0;i<Math.min(25,table.length);i++){if(table[i].length>=2&&table[i].some(function(c){return/^(data|date|dt)\b/.test(words(c))})){h=i;break}}
+  /* Cabeçalho: linha com uma coluna de data (ex.: "Data", "Data lançamento", "RELEASE_DATE") e sem datas preenchidas. */
+  var DATEH=/(^| )(data|date|dt)( |$)/;
+  for(i=0;i<Math.min(25,table.length);i++){if(table[i].length>=2&&table[i].some(function(c){return DATEH.test(words(c))})&&!table[i].some(function(c){return parseDate(c)})){h=i;break}}
   var body=table.slice(h+1).filter(function(r){return r.length>=2});
   if(!body.length){setErr('errImport','Não encontrei lançamentos nesse arquivo. Confira se é o extrato em CSV.');return}
   if(body.length>3000){setErr('errImport','Esse extrato tem linhas demais. Exporte um período menor, como um ou dois meses.');return}
   var width=h>=0?table[h].length:0;
   body.forEach(function(r){if(r.length>width)width=r.length});
   var names=[];for(j=0;j<width;j++)names.push(h>=0&&table[h][j]?table[h][j]:'Coluna '+(j+1));
-  var hw=names.map(words), sample=body.slice(0,80), dH=[], mH=[], tL=[];
+  var hw=names.map(words), sample=body.slice(0,80), dH=[], mH=[], cH=[], tL=[];
   for(j=0;j<width;j++){
-    var dh=0,mh=0,tl=0,tn=0;
-    sample.forEach(function(r){var v=r[j]||'';if(parseDate(v))dh++;else if(moneyish(v))mh++;else if(v){tl+=v.length;tn++}});
-    dH.push(dh);mH.push(mh);tL.push(tn?tl/tn:0);
+    var dh=0,mh=0,ch=0,tl=0,tn=0;
+    sample.forEach(function(r){var v=r[j]||'';if(parseDate(v))dh++;else if(moneyish(v)){mh++;if(/R\$|[.,]\d{2}\s*[DC]?\s*\)?$/i.test(v.trim()))ch++}else if(v){tl+=v.length;tn++}});
+    dH.push(dh);mH.push(mh);cH.push(ch);tL.push(tn?tl/tn:0);
   }
-  function find(re,skip){for(var j=0;j<width;j++)if(skip.indexOf(j)<0&&re.test(hw[j])&&!/saldo/.test(hw[j]))return j;return-1}
-  function best(arr,skip){var b=-1,bv=0;arr.forEach(function(v,j){if(skip.indexOf(j)<0&&v>bv&&!/saldo/.test(hw[j])){bv=v;b=j}});return b}
+  /* Colunas de saldo e de códigos (id, referência, documento) nunca são o valor. */
+  var NOTVAL=/saldo|balance|(^| )(id|cod|codigo|referencia|reference|documento|doc|nsu|autenticacao|numero)( |$)/;
+  function find(re,skip){for(var j=0;j<width;j++)if(skip.indexOf(j)<0&&re.test(hw[j])&&!/saldo|balance/.test(hw[j]))return j;return-1}
+  function best(arr,skip){var b=-1,bv=0;arr.forEach(function(v,j){if(skip.indexOf(j)<0&&v>bv&&!NOTVAL.test(hw[j])){bv=v;b=j}});return b}
   var map={date:-1,desc:-1,amount:-1,amount2:-1};
-  map.date=h>=0?find(/^(data|date|dt)\b/,[]):-1;
+  map.date=h>=0?find(DATEH,[]):-1;
   if(map.date<0||dH[map.date]<sample.length/2)map.date=best(dH,[]);
   map.amount=find(/valor|amount|value|quantia|montante|preco/,[map.date]);
   if(map.amount<0){
     var cr=find(/credito|entrada|deposito/,[map.date]), db=find(/debito|saida|retirada/,[map.date,cr]);
     if(cr>=0&&db>=0){map.amount=cr;map.amount2=db}
   }
+  if(map.amount<0)map.amount=best(cH,[map.date]);
   if(map.amount<0)map.amount=best(mH,[map.date]);
   var used=[map.date,map.amount,map.amount2];
   map.desc=find(/descri/,used);
-  if(map.desc<0)map.desc=find(/historico|title|titulo|estabelecimento|lancamento|detalhe|memo|nome|favorecido/,used);
+  if(map.desc<0)map.desc=find(/historico|title|titulo|estabelecimento|lancamento|detalhe|memo|nome|favorecido|transacao|transaction|operacao|movimentacao|tipo/,used);
   if(map.desc<0)map.desc=best(tL,used);
   var anyNeg=map.amount>=0&&body.some(function(r){var v=parseMoney(r[map.amount]);return v!==null&&v<0});
   IMP={names:names,body:body,map:map,posIsOut:map.amount2<0&&!anyNeg,learn:learned(),rows:[],skipped:0};
@@ -1199,10 +1216,12 @@ function buildRows(){
     }
     if(!d||!v||Math.abs(v)>MAX){skipped++;return}
     var type=v<0?'out':'in', amount=Math.abs(v);
-    var desc=m.desc>=0?String(r[m.desc]||'').replace(/\s+/g,' ').trim().slice(0,60):'';
+    var desc=m.desc>=0?cleanDesc(r[m.desc]):'';
     var k=d+'|'+type+'|'+amount, dup=!!ex[k];if(dup)ex[k]--;
     var w=' '+words(desc)+' ', odd=/ saldo |pagamento recebido|pagamento de fatura|pagamento da fatura|pgto fatura|pag fatura/.test(w);
-    rows.push({i:idx,date:d,desc:desc,amount:amount,type:type,cat:classify(desc,type),include:!dup&&!odd,note:dup?'Já está no app':(odd?'Parece saldo ou pagamento da fatura':'')});
+    /* Dinheiro indo ou voltando de caixinha/reserva: é dela mesma, não é gasto nem entrada. */
+    var box=!odd&&/ dinheiro (retirado|reservado|guardado|resgatado) | reserva por gastos | caixinha | cofrinho | resgate | aplicacao | transferencia entre (suas )?contas | guardado na /.test(w);
+    rows.push({i:idx,date:d,desc:desc,amount:amount,type:type,cat:classify(desc,type),include:!dup&&!odd&&!box,note:dup?'Já está no app':(odd?'Parece saldo ou pagamento da fatura':(box?'Parece dinheiro indo ou voltando da sua reserva':''))});
   });
   rows.sort(function(a,b){return a.date===b.date?a.i-b.i:(a.date<b.date?1:-1)});
   IMP.rows=rows;IMP.skipped=skipped;
@@ -1239,7 +1258,7 @@ function renderImpRows(){
     setErr('errMap','');
     var min=rows[n-1].date, max=rows[0].date;
     $('impInfo').textContent='Encontrei '+n+(n===1?' lançamento':' lançamentos')+' de '+fmtDate(min)+' a '+fmtDate(max)+'. Confira as categorias e desmarque o que não quiser salvar.'+
-      (off?' '+off+(off===1?' ficou desmarcado':' ficaram desmarcados')+' porque já estava no app ou parece saldo ou pagamento da fatura.':'')+
+      (off?' '+off+(off===1?' ficou desmarcado':' ficaram desmarcados')+' porque já estava no app ou não parece gasto nem entrada de verdade (saldo, fatura ou reserva).':'')+
       (IMP.skipped?' '+IMP.skipped+(IMP.skipped===1?' linha sem data ou valor foi ignorada.':' linhas sem data ou valor foram ignoradas.'):'');
   }
   $('impList').innerHTML=rows.map(function(r,i){
