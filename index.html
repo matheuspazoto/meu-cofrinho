@@ -462,14 +462,16 @@ var BASE=[
   cat('lazer','out','Lazer','🎉','#e48266'),
   cat('assinaturas','out','Assinaturas','📺','#7a4a9c','fixed'),
   cat('estudos','out','Estudos','📚','#a33876','fixed'),
+  cat('apostas','out','Apostas','🎰','#9c2f6e'),
   cat('outros','out','Outros','📦','#ad7f93'),
   cat('salario','in','Salário','💰','#d13368'),
   cat('extra','in','Renda extra','💼','#a93fc2'),
   cat('presentes','in','Presentes','🎁','#ea6390'),
+  cat('ganho-aposta','in','Ganhos em apostas','🎰','#c04a8a'),
   cat('outras','in','Outras entradas','✨','#98758f')
 ];
 /* No azul, as categorias ganham tons de azul, anil e lavanda (a cor salva nos dados não muda). */
-var AZUL_CATS={moradia:'#1e3f8f',contas:'#4a6fd1',mercado:'#1c7ed6',comer:'#5a8dee',transporte:'#6c5ce7',saude:'#0b6fa4',beleza:'#8fa8f0',compras:'#3d5afe',lazer:'#2ba3cf',assinaturas:'#5b4bb7',estudos:'#2c5aa0',outros:'#7d8fa8',salario:'#1f63d6',extra:'#6a5acd',presentes:'#4fa3e8',outras:'#8093b0'};
+var AZUL_CATS={moradia:'#1e3f8f',contas:'#4a6fd1',mercado:'#1c7ed6',comer:'#5a8dee',transporte:'#6c5ce7',saude:'#0b6fa4',beleza:'#8fa8f0',compras:'#3d5afe',lazer:'#2ba3cf',assinaturas:'#5b4bb7',estudos:'#2c5aa0',apostas:'#3f51b5',outros:'#7d8fa8','ganho-aposta':'#5c6bc0',salario:'#1f63d6',extra:'#6a5acd',presentes:'#4fa3e8',outras:'#8093b0'};
 var NEW_AZUL=['#2f6fdb','#5468d4','#3e9fe0','#6f5bd6','#2b84c9','#4d7be8','#3355a8','#7f9be6'];
 var KEY_COR='meu-cofrinho:v1:cor';
 var NEW_COLORS=['#c42a6c','#a2458a','#e96c84','#8857b0','#d55797','#d97456','#a92f59','#bd70c0'];
@@ -1048,7 +1050,10 @@ function readRestoreFile(file){
 
 /* ---------- importar extrato (CSV) ---------- */
 /* Palavras-chave por categoria (sem acento, minúsculas; espaços nas pontas = palavra inteira). */
+var BETS=['aposta','apostas',' bet ','bet365','betano','kaizen gaming','sportingbet','betfair','pixbet','estrelabet','estrela bet','superbet','betnacional','bet nacional','vaidebet','vai de bet','f12bet','f12 bet','betsul','betway','galera bet','galerabet','novibet','esportes da sorte','esportesdasorte','parimatch','rivalo','kto ','stake com','blaze','bet7k','betpix','mr jack bet','lottu','reals bet','seguro bet','brx bet','br4bet','apostaganha','aposta ganha','betfast','betboo','1xbet','tigrinho','fortune tiger','cassino','casino'];
 var RULES=[
+  {id:'apostas',k:BETS},
+  {id:'ganho-aposta',k:BETS},
   {id:'assinaturas',k:['netflix','spotify','disney','hbo',' max ','prime video','primevideo','amazon prime','globoplay','youtube','deezer','paramount','crunchyroll','apple com','icloud','google one','chatgpt','openai','telecine','assinatura']},
   {id:'contas',k:['copel','sanepar','enel','cemig',' light ','sabesp','cedae','compagas','comgas','energia',' luz ',' agua ',' gas ','internet',' vivo ',' claro ',' tim ',' oi ','telefon','iptu']},
   {id:'moradia',k:['aluguel','condominio','imobiliaria','quintoandar','quinto andar']},
