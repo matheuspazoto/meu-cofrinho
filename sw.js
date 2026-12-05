@@ -2,9 +2,9 @@
    - A página: tenta a internet primeiro (para pegar atualizações) e usa a cópia guardada se estiver sem sinal.
    - Ícones e manifesto: usa a cópia guardada.
    - Fontes do Google: guarda depois da primeira vez, para funcionarem sem internet. */
-const VERSAO = 'meu-cofrinho-v1';
+const VERSAO = 'meu-cofrinho-v2';
 const FONTES = 'meu-cofrinho-fontes';
-const ARQUIVOS = ['./', './index.html', './manifest.json', './icone-180.png', './icone-192.png', './icone-512.png'];
+const ARQUIVOS = ['./', './index.html', './manifest.json', './config.js', './icone-180.png', './icone-192.png', './icone-512.png'];
 
 self.addEventListener('install', (event) => {
   event.waitUntil(caches.open(VERSAO).then((c) => c.addAll(ARQUIVOS)).then(() => self.skipWaiting()));
@@ -54,6 +54,14 @@ self.addEventListener('fetch', (event) => {
       }).catch(() => salvo);
       return salvo || rede;
     })));
+    return;
+  }
+
+  // config.js: internet primeiro, para uma troca valer na hora.
+  if (url.origin === self.location.origin && url.pathname.endsWith('/config.js')) {
+    event.respondWith(daRede(req, 4000)
+      .then((r) => { if (r.ok) { const copia = r.clone(); caches.open(VERSAO).then((c) => c.put(req, copia)); } return r; })
+      .catch(() => caches.match(req)));
     return;
   }
 
